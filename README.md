@@ -1,4 +1,4 @@
-# A Christmas Wish · Merry Christmas 2027
+# A Christmas Wish · Merry Christmas 2026
 
 A cinematic 3D Christmas greeting built with React, TypeScript, Vite, React Three Fiber, drei, postprocessing and GSAP. Six storybook dwarfs trim an emerald tree, hang presents, fix the lights and wave at the end while the greeting unfolds letter by letter.
 
