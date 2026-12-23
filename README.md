@@ -50,7 +50,7 @@ A tier is chosen once per page load from device hints (save-data, memory, cores,
 | --- | --- | --- | --- | --- |
 | low | 1 | off | none (CSS glow) | reduced |
 | mid | ≤1.5 | 1024 | bloom, vignette, tone mapping | medium |
-| high | ≤2 | 2048 | bloom, DOF, noise, vignette, tone mapping | full |
+| high | ≤2 | 2048 | bloom, DOF, vignette, tone mapping | full |
 
 ## Project layout
 
