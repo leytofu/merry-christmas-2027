@@ -56,28 +56,28 @@ function finalFraming(layout: LayoutInfo): { position: Vec3; target: Vec3; fov: 
   if (layout.mode === 'portrait') {
     const fov = 30;
     // Fit the whole cast width, then aim below the diorama so it sits in the top ~58%.
-    const distance = 2.55 / (tanHalf(fov) * layout.aspect);
+    const distance = 3.15 / (tanHalf(fov) * layout.aspect);
     const visibleHeight = 2 * distance * tanHalf(fov);
     const divanCenterOnScreen = 0.3;
     const targetY = SCENE_CENTER_Y - (0.5 - divanCenterOnScreen) * visibleHeight;
-    return { position: [0, 3.95, distance], target: [0, targetY, 0], fov };
+    return { position: [0, 3.4, distance], target: [0, targetY, 0], fov };
   }
 
   if (layout.mode === 'compactLandscape') {
     const fov = 34;
-    const distance = 6.9 / (2 * tanHalf(fov));
-    return { position: [1.15, 3.85, distance], target: [1.65, 2.8, 0], fov };
+    const distance = 7.4 / (2 * tanHalf(fov));
+    return { position: [1.15, 3.95, distance], target: [1.65, 2.95, 0], fov };
   }
 
   if (layout.mode === 'landscape') {
     const fov = 32;
-    const distance = Math.max(6.9 / (2 * tanHalf(fov)), 5.6 / (2 * tanHalf(fov) * layout.aspect));
-    return { position: [0, 3.85, distance], target: [0, 2.55, 0], fov };
+    const distance = Math.max(7.6 / (2 * tanHalf(fov)), 5.8 / (2 * tanHalf(fov) * layout.aspect));
+    return { position: [0, 3.95, distance], target: [0, 2.72, 0], fov };
   }
 
   const fov = 32;
-  const distance = Math.max(6.9 / (2 * tanHalf(fov)), 5.6 / (2 * tanHalf(fov) * layout.aspect));
-  return { position: [0, 3.85, distance], target: [0, 2.38, 0], fov };
+  const distance = Math.max(7.6 / (2 * tanHalf(fov)), 5.8 / (2 * tanHalf(fov) * layout.aspect));
+  return { position: [0, 3.95, distance], target: [0, 2.72, 0], fov };
 }
 
 export function buildCameraKeyframes(layout: LayoutInfo): CameraKey[] {
@@ -88,6 +88,30 @@ export function buildCameraKeyframes(layout: LayoutInfo): CameraKey[] {
   const targetShift = compact ? 1.65 : 0;
   const fx = final.target[0];
 
+  if (layout.mode === 'portrait') {
+    const fov = final.fov;
+    const tan = Math.tan((fov * Math.PI) / 360);
+    // Fit a half-width of the cast, then aim so the subject sits at `screenY` (0 = top).
+    const frame = (halfWidth: number, centerY: number, screenY: number) => {
+      const distance = halfWidth / (tan * layout.aspect);
+      const visibleHeight = 2 * distance * tan;
+      return { distance, targetY: centerY - (0.5 - screenY) * visibleHeight };
+    };
+    const workshop = frame(3.3, 1.0, 0.42);
+    const spiralStart = frame(3.0, 1.5, 0.5);
+    const spiralEnd = frame(2.7, 4.7, 0.5);
+    const star = frame(2.0, 5.35, 0.5);
+    return [
+      { id: 'intro', position: [-0.4, 3.0, d * 1.1], target: [0, 2.95, 0], fov },
+      { id: 'workshop', position: [0.9, 3.2, workshop.distance], target: [0, workshop.targetY, 0.1], fov },
+      { id: 'spiralStart', position: [1.4, 1.3, spiralStart.distance], target: [0, spiralStart.targetY, 0], fov },
+      { id: 'spiralMid', position: [-2.2, 3.2, spiralStart.distance * 0.95], target: [0, 3.1, 0], fov },
+      { id: 'spiralEnd', position: [-1.3, 5.1, spiralEnd.distance], target: [0, spiralEnd.targetY, 0], fov },
+      { id: 'star', position: [0.2, 5.55, star.distance], target: [0, star.targetY, 0], fov },
+      { id: 'final', position: final.position, target: final.target, fov },
+    ];
+  }
+
   return [
     {
       id: 'intro',
@@ -97,8 +121,8 @@ export function buildCameraKeyframes(layout: LayoutInfo): CameraKey[] {
     },
     {
       id: 'workshop',
-      position: [1.75 * g, 1.45, d * 0.6],
-      target: [targetShift * 0.2, 1.35, 0.1],
+      position: [1.15 * g, 1.95, d * 0.75],
+      target: [targetShift * 0.15, 1.95, 0.1],
       fov: final.fov,
     },
     {

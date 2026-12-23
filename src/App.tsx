@@ -1,3 +1,235 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getAudioEngine } from './lib/audioEngine';
+import { probeVoiceClip, VOICE_CLIP_NAME } from './lib/audioProbe';
+import { getLayout } from './lib/camera';
+import { VOICE_URL } from './lib/musicConfig';
+import type { ShowPhase, VoiceAssetState } from './lib/showTypes';
+import { useDeviceTier } from './hooks/useDeviceTier';
+import { useReducedMotion } from './hooks/useReducedMotion';
+import { Controls } from './components/Controls';
+import { FallbackGreeting } from './components/FallbackGreeting';
+import { GreetingOverlay } from './components/GreetingOverlay';
+import { Letterbox } from './components/Letterbox';
+import { LoadingScreen } from './components/LoadingScreen';
+import { SiteFooter } from './components/SiteFooter';
+import { Stage } from './components/Stage';
+import { StageErrorBoundary } from './components/StageErrorBoundary';
+import { TapScreen } from './components/TapScreen';
+import { createRuntime } from './three/runtime';
+
+type AppState = 'loading' | 'tap' | 'playing' | 'fallback';
+
+function readLayout() {
+  return getLayout(window.innerWidth, window.innerHeight);
+}
+
+function statusLine(phase: ShowPhase, state: AppState): string {
+  if (state === 'fallback') return 'Static Christmas greeting.';
+  if (phase === 'namamasko') return 'Namamasko po!';
+  if (phase === 'final') return 'Finale. Replay is available.';
+  return '';
+}
+
 export default function App() {
-  return <main>Preparing the tree…</main>;
+  const reducedMotion = useReducedMotion();
+  const { tier, webglAvailable } = useDeviceTier();
+  const runtime = useMemo(() => createRuntime(), []);
+  runtime.reducedMotion = reducedMotion;
+  runtime.tier = tier;
+
+  const [layout, setLayout] = useState(readLayout);
+  const layoutKey = `${layout.width}x${layout.height}`;
+  const [state, setState] = useState<AppState>(() => (webglAvailable ? 'loading' : 'fallback'));
+  const [phase, setPhase] = useState<ShowPhase>('loading');
+  const [runId, setRunId] = useState(0);
+  const [muted, setMuted] = useState(false);
+  const [voice, setVoice] = useState<VoiceAssetState>({ status: 'checking' });
+  const [firstFrame, setFirstFrame] = useState(false);
+  const [fontsReady, setFontsReady] = useState(false);
+  const [minElapsed, setMinElapsed] = useState(false);
+  const [complete, setComplete] = useState(false);
+  const voiceRun = useRef<number | null>(null);
+  const showRef = useRef<HTMLDivElement>(null);
+
+  // Viewport + orientation tracking.
+  useEffect(() => {
+    let raf = 0;
+    const onResize = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setLayout(readLayout()));
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, []);
+
+  // Loading gate: fonts, first WebGL frame and a short minimum beat. Audio never blocks it.
+  useEffect(() => {
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      if (alive) setMinElapsed(true);
+    }, 1150);
+    const fonts = document.fonts?.ready ?? Promise.resolve();
+    fonts
+      .then(() => {
+        if (alive) setFontsReady(true);
+      })
+      .catch(() => {
+        if (alive) setFontsReady(true);
+      });
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (state === 'loading' && firstFrame && fontsReady && minElapsed) setState('tap');
+  }, [state, firstFrame, fontsReady, minElapsed]);
+
+  // Probe the optional Namamasko clip once; missing files (or Vite's HTML fallback) are "absent".
+  useEffect(() => {
+    let alive = true;
+    let objectUrl: string | undefined;
+    probeVoiceClip(VOICE_URL).then((result) => {
+      if (!alive) {
+        if (result.objectUrl) URL.revokeObjectURL(result.objectUrl);
+        return;
+      }
+      objectUrl = result.objectUrl;
+      setVoice(result);
+      if (result.status === 'absent') {
+        console.info(
+          `Optional voice clip "${VOICE_CLIP_NAME}" not found (${result.reason ?? 'missing'}); running without it.`,
+        );
+      }
+    });
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, []);
+
+  const handleStart = useCallback(() => {
+    if (state !== 'tap') return;
+    // Synchronously inside the gesture: unlock the AudioContext and start looping music.
+    const engine = getAudioEngine();
+    engine.setVoice(null);
+    engine.startMusic();
+    voiceRun.current = null;
+    setComplete(false);
+    setRunId((id) => id + 1);
+    setPhase('intro');
+    setState('playing');
+    requestAnimationFrame(() => showRef.current?.focus({ preventScroll: true }));
+  }, [state]);
+
+  const handleReplay = useCallback(() => {
+    if (state !== 'playing' || phase !== 'final') return;
+    const engine = getAudioEngine();
+    engine.stopVoice();
+    engine.restoreMusic();
+    voiceRun.current = null;
+    setComplete(false);
+    setRunId((id) => id + 1);
+    setPhase('intro');
+    showRef.current?.focus({ preventScroll: true });
+  }, [state, phase]);
+
+  const toggleMute = useCallback(() => {
+    const next = getAudioEngine().toggleMute();
+    setMuted(next);
+  }, []);
+
+  const handlePhase = useCallback((next: ShowPhase) => setPhase(next), []);
+  const handleComplete = useCallback(() => setComplete(true), []);
+  const handleReady = useCallback(() => setFirstFrame(true), []);
+  const handleFailure = useCallback(() => setState('fallback'), []);
+
+  // Voice + ducking are triggered by phase, so replay and rebuilds never retrigger early.
+  useEffect(() => {
+    if (state !== 'playing' || phase !== 'namamasko') return;
+    if (voice.status !== 'ready' || !voice.objectUrl || voiceRun.current === runId) return;
+    voiceRun.current = runId;
+    const engine = getAudioEngine();
+    engine.setVoice(voice.objectUrl);
+    engine.duckForVoice();
+    engine.playVoice();
+  }, [state, phase, runId, voice]);
+
+  // Pause audio when the tab is hidden; ShowDirector pauses the timeline itself.
+  useEffect(() => {
+    if (state !== 'playing') return;
+    const onVisibility = () => {
+      const engine = getAudioEngine();
+      if (document.hidden) engine.pauseForHide();
+      else engine.resumeForShow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [state]);
+
+  const showStage = state !== 'fallback';
+
+  return (
+    <main
+      className="app"
+      data-state={state}
+      data-phase={phase}
+      data-tier={tier}
+      data-reduced={reducedMotion}
+      data-complete={complete}
+    >
+      {showStage ? (
+        <div className="stage" aria-hidden="true">
+          <div className="stage__sky" />
+          <div className="stage__glow" />
+          <StageErrorBoundary onError={handleFailure}>
+            <Stage
+              runtime={runtime}
+              layout={layout}
+              layoutKey={layoutKey}
+              runId={runId}
+              playing={state === 'playing'}
+              onPhase={handlePhase}
+              onComplete={handleComplete}
+              onReady={handleReady}
+              onContextLost={handleFailure}
+            />
+          </StageErrorBoundary>
+          <div className="stage__vignette" />
+        </div>
+      ) : null}
+
+      {state === 'loading' ? <LoadingScreen /> : null}
+      {state === 'tap' ? <TapScreen onStart={handleStart} /> : null}
+      {state === 'fallback' ? (
+        <FallbackGreeting voiceUrl={voice.objectUrl} muted={muted} onMutedChange={setMuted} />
+      ) : null}
+
+      {state === 'playing' ? (
+        <>
+          <Letterbox phase={phase} />
+          <div className="show-focus" ref={showRef} tabIndex={-1} aria-label="Christmas show" />
+          <GreetingOverlay
+            phase={phase}
+            reducedMotion={reducedMotion}
+            replayVisible={phase === 'final'}
+            onReplay={handleReplay}
+          />
+        </>
+      ) : null}
+
+      {state === 'tap' || state === 'playing' ? <Controls muted={muted} onToggle={toggleMute} /> : null}
+      {state !== 'loading' && state !== 'fallback' ? <SiteFooter /> : null}
+
+      <p className="sr-only" role="status" aria-live="polite">
+        {statusLine(phase, state)}
+      </p>
+    </main>
+  );
 }
