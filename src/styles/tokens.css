@@ -1,0 +1,69 @@
+:root {
+  color-scheme: dark;
+
+  /* Colour roles */
+  --color-midnight: #040915;
+  --color-midnight-soft: #071226;
+  --color-navy: #0a1a33;
+  --color-navy-raised: #10233f;
+  --color-gold: #f2c56b;
+  --color-gold-bright: #ffe2a4;
+  --color-gold-deep: #c59243;
+  --color-emerald: #0f6047;
+  --color-emerald-deep: #08392c;
+  --color-emerald-light: #218567;
+  --color-red: #b83e3a;
+  --color-red-light: #e2675d;
+  --color-ivory: #f8f0df;
+
+  --text-primary: #fbf4e6;
+  --text-secondary: #d7cdbb;
+  --text-muted: #b9b1a3;
+  --text-on-gold: #1b1306;
+
+  --surface-page: var(--color-midnight);
+  --surface-panel: rgba(7, 15, 31, 0.82);
+  --surface-control: rgba(8, 17, 34, 0.62);
+  --surface-control-hover: rgba(24, 42, 68, 0.86);
+  --border-subtle: rgba(242, 197, 107, 0.28);
+  --border-strong: rgba(242, 197, 107, 0.62);
+  --focus-ring: #ffe2a4;
+  --scrim-strong: rgba(4, 9, 21, 0.94);
+  --scrim-soft: rgba(4, 9, 21, 0);
+
+  /* Type */
+  --font-serif: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-sans: 'Manrope', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+
+  /* Space, shape */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 1rem;
+  --radius-pill: 999px;
+
+  /* Layers */
+  --z-canvas: 0;
+  --z-atmosphere: 2;
+  --z-overlay: 10;
+  --z-controls: 20;
+  --z-loading: 30;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-cinema: cubic-bezier(0.45, 0, 0.2, 1);
+  --dur-press: 130ms;
+
+  /* Layout safety */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --gutter: clamp(1rem, 4.5vw, 2.5rem);
+  --viewport-h: 100dvh;
+}

@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+.DS_Store
+*.local
+.vercel
+public/namamasko.mp3
+test-results
+playwright-report
+*.tsbuildinfo
+.superpowers
