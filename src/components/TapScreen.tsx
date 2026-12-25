@@ -9,13 +9,9 @@ export function TapScreen({ onStart }: { onStart: () => void }) {
         <h1 id="tap-title" className="tap__title">
           {COPY.title}
         </h1>
-        <p className="tap__sub">
-          Six little dwarfs, one emerald tree, and a Filipino Christmas greeting.
-        </p>
         <button type="button" className="tap__button" onClick={onStart}>
           {COPY.tap}
         </button>
-        <p className="tap__helper">{COPY.tapHelper}</p>
       </div>
     </section>
   );

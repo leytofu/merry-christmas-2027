@@ -1,7 +1,31 @@
-/** Always-reachable mute pill in the top-right safe area. */
-export function Controls({ muted, onToggle }: { muted: boolean; onToggle: () => void }) {
+interface ControlsProps {
+  muted: boolean;
+  onToggle: () => void;
+  showSkip?: boolean;
+  onSkip?: () => void;
+}
+
+/** Always-reachable top-right pill bar: Skip (while show runs) + Sound toggle. */
+export function Controls({ muted, onToggle, showSkip = false, onSkip }: ControlsProps) {
   return (
     <div className="controls">
+      {showSkip && onSkip ? (
+        <button
+          type="button"
+          className="skip"
+          aria-label="Skip to greeting and QR"
+          onClick={onSkip}
+        >
+          <span>Skip</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+            <path
+              d="M5 6.5 13 12l-8 5.5v-11Zm10.5 0h2v11h-2v-11Z"
+              fill="currentColor"
+            />
+          </svg>
+        </button>
+      ) : null}
+
       <button
         type="button"
         className="mute"

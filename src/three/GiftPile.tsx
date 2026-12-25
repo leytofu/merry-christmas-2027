@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
-import { GIFT_STYLES, Gift } from './Gift';
-import { DWARFS } from '../lib/story';
+import { Gift } from './Gift';
 import { useRuntime } from './runtime';
 
-/** Glimpse targets for the three carried gifts plus a pile of smaller presents at the base. */
+/** Festive pile of wrapped presents tucked neatly around the base of the tree. */
 export function GiftPile() {
   const runtime = useRuntime();
   const palette = [
@@ -15,13 +14,14 @@ export function GiftPile() {
   ];
   const pile = useMemo(
     () => [
-      { pos: [-0.95, 0, 0.35], size: [0.5, 0.38, 0.46], rot: 0.2, style: 3 },
-      { pos: [0.78, 0, 0.3], size: [0.44, 0.52, 0.44], rot: -0.25, style: 0 },
-      { pos: [0.3, 0, 0.05], size: [0.62, 0.34, 0.5], rot: 0.1, style: 1 },
-      { pos: [-0.45, 0, -0.15], size: [0.4, 0.44, 0.4], rot: 0.35, style: 2 },
-      { pos: [1.25, 0, -0.25], size: [0.46, 0.36, 0.42], rot: 0.5, style: 4 },
-      { pos: [-1.45, 0, -0.25], size: [0.38, 0.32, 0.36], rot: -0.3, style: 1 },
-      { pos: [0.22, 0.34, 0.05], size: [0.34, 0.26, 0.3], rot: 0.6, style: 0 },
+      { pos: [-1.05, 0, 0.45], size: [0.5, 0.38, 0.46], rot: 0.2, style: 3 },
+      { pos: [0.95, 0, 0.42], size: [0.46, 0.52, 0.44], rot: -0.25, style: 0 },
+      { pos: [0.22, 0, 0.25], size: [0.62, 0.34, 0.5], rot: 0.1, style: 1 },
+      { pos: [-0.48, 0, 0.05], size: [0.42, 0.44, 0.42], rot: 0.35, style: 2 },
+      { pos: [1.45, 0, -0.12], size: [0.46, 0.36, 0.42], rot: 0.5, style: 4 },
+      { pos: [-1.62, 0, -0.1], size: [0.4, 0.34, 0.38], rot: -0.3, style: 1 },
+      { pos: [0.16, 0.34, 0.24], size: [0.34, 0.26, 0.3], rot: 0.6, style: 0 },
+      { pos: [1.85, 0, 0.55], size: [0.42, 0.36, 0.4], rot: -0.4, style: 2 },
     ],
     [],
   );
@@ -40,25 +40,6 @@ export function GiftPile() {
           shadow={shadow}
         />
       ))}
-      {DWARFS.filter((d) => d.gift).map((d) => {
-        const style = GIFT_STYLES[d.id];
-        const size = d.gift!.size;
-        const target = d.gift!.target;
-        return (
-          <group
-            key={d.id}
-            position={[target.x, 0, target.z]}
-            rotation={[0, target.rotY, 0]}
-            visible={false}
-            ref={(node) => {
-              if (node) runtime.placedGifts[d.id] = node;
-              else delete runtime.placedGifts[d.id];
-            }}
-          >
-            <Gift size={[size, size * 0.82, size]} color={style.color} ribbon={style.ribbon} shadow={shadow} />
-          </group>
-        );
-      })}
     </group>
   );
 }

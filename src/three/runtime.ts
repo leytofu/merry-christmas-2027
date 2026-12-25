@@ -1,15 +1,20 @@
 import { createContext, useContext } from 'react';
 import type { Group, Mesh, Points } from 'three';
+import type { CatDanceStyle } from '../lib/story';
 import type { Tier } from '../lib/showTypes';
 
-export interface DwarfRefs {
+export interface CatRefs {
   root: Group;
-  bob: Group;
-  armL: Group;
-  armR: Group;
+  body: Group;
   head: Group;
   hat: Group;
-  carried: Group | null;
+  earL: Group;
+  earR: Group;
+  armL: Group;
+  armR: Group;
+  legL: Group;
+  legR: Group;
+  tail: Group;
 }
 
 export interface CameraProxy {
@@ -25,24 +30,29 @@ export interface CameraProxy {
 export interface ShowRuntime {
   reducedMotion: boolean;
   tier: Tier;
-  /** 0..1 reveal of the workshop lights and props */
+  /** 0..1 reveal of the warm lights and festive props */
   workshop: number;
   /** 0..1 lantern glow */
   lantern: number;
-  /** 0..1 string lights being fixed (flicker) */
+  /** 0..1 string lights shimmer */
   lightsFix: number;
   /** 0..1 base-to-top tree reveal */
   tree: number;
+  /** 0..1 continuous spiral camera progress (exact 0..1 avoids any jump) */
+  spiralProgress: number;
   /** 0..1 star opening */
   star: number;
   /** 0..1 golden burst */
   burst: number;
   /** 0..1 finale warmth */
   finale: number;
+  /** Active TikTok meme dance routine */
+  danceStyle: CatDanceStyle;
+  /** 0..1 dance energy multiplier smoothly ramped by GSAP */
+  danceEnergy: number;
   useSpiral: boolean;
   camera: CameraProxy;
-  dwarfs: Partial<Record<string, DwarfRefs>>;
-  placedGifts: Partial<Record<string, Group>>;
+  cats: Partial<Record<string, CatRefs>>;
   petals: Group[];
   burstPoints: Points | null;
   burstMaterial: { opacity: number } | null;
@@ -50,7 +60,7 @@ export interface ShowRuntime {
   lanternLight: { intensity: number } | null;
   treeLight: { intensity: number } | null;
   glowMaterials: Mesh[];
-  /** live timeline time for debugging/QA */
+  /** live elapsed clock in seconds */
   elapsed: number;
 }
 
@@ -62,13 +72,15 @@ export function createRuntime(): ShowRuntime {
     lantern: 0,
     lightsFix: 0,
     tree: 0,
+    spiralProgress: 0,
     star: 0,
     burst: 0,
     finale: 0,
+    danceStyle: 'idle',
+    danceEnergy: 0,
     useSpiral: false,
     camera: { px: 0, py: 2.75, pz: 16, tx: 0, ty: 2.95, tz: 0, fov: 32 },
-    dwarfs: {},
-    placedGifts: {},
+    cats: {},
     petals: [],
     burstPoints: null,
     burstMaterial: null,

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { getAudioEngine } from '../lib/audioEngine';
-import { COPY } from '../lib/story';
-import { SiteFooter } from './SiteFooter';
+import { COPY, GCASH_QR_URL } from '../lib/story';
 
 interface FallbackProps {
   voiceUrl?: string;
@@ -37,11 +36,21 @@ export function FallbackGreeting({ voiceUrl, muted, onMutedChange }: FallbackPro
           {COPY.greeting}
         </h1>
         <p className="fallback__namamasko">{COPY.namamasko}</p>
-        <p className="fallback__meaning">{COPY.meaning}</p>
+        <div className="fallback__qr">
+          <img
+            src={GCASH_QR_URL}
+            alt="Pamasko QR code"
+            className="qr-modal__img"
+            decoding="async"
+          />
+        </div>
         <p className="fallback__note">
           The 3D scene could not start on this device, so here is the greeting in its calm, static form.
         </p>
         <div className="fallback__actions">
+          <a href={GCASH_QR_URL} download="pamasko-qr.jpeg" className="qr-modal__save">
+            {COPY.qrSave}
+          </a>
           {!started ? (
             <button type="button" className="replay" onClick={playMusic}>
               Play music
@@ -51,13 +60,7 @@ export function FallbackGreeting({ voiceUrl, muted, onMutedChange }: FallbackPro
               {muted ? 'Unmute sound' : 'Mute sound'}
             </button>
           )}
-          <a className="fallback__link" href="#credits">
-            Credits
-          </a>
         </div>
-      </div>
-      <div id="credits" className="fallback__credits">
-        <SiteFooter />
       </div>
     </section>
   );

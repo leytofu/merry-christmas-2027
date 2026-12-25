@@ -8,16 +8,24 @@ interface GreetingProps {
   reducedMotion: boolean;
   replayVisible: boolean;
   onReplay: () => void;
+  onOpenQr: () => void;
+  qrButtonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
-/** Semantic overlay: letter-by-letter headline, Namamasko po!, the English meaning and Replay. */
-export function GreetingOverlay({ phase, reducedMotion, replayVisible, onReplay }: GreetingProps) {
+/** Semantic overlay: letter-by-letter headline, Namamasko po!, GCash QR trigger and Replay. */
+export function GreetingOverlay({
+  phase,
+  reducedMotion,
+  replayVisible,
+  onReplay,
+  onOpenQr,
+  qrButtonRef,
+}: GreetingProps) {
   const letters = useMemo(() => splitGreeting(COPY.greeting), []);
   const classes = [
     'greeting',
     phaseAtLeast(phase, 'greeting') ? 'is-greeting-on' : '',
     phaseAtLeast(phase, 'namamasko') ? 'is-namamasko-on' : '',
-    phaseAtLeast(phase, 'meaning') ? 'is-meaning-on' : '',
     phaseAtLeast(phase, 'final') ? 'is-final-on' : '',
   ]
     .filter(Boolean)
@@ -48,23 +56,33 @@ export function GreetingOverlay({ phase, reducedMotion, replayVisible, onReplay 
         </h1>
 
         <p className="greeting__namamasko">{COPY.namamasko}</p>
-        <p className="greeting__meaning">{COPY.meaning}</p>
 
         {replayVisible ? (
           <div className="greeting__actions">
-            <button type="button" className="replay" onClick={onReplay}>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-                <path
-                  d="M12 5a7 7 0 1 1-6.65 4.8M12 5l-2.6-2.4M12 5 9.4 7.4"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              {COPY.replay}
-            </button>
+            <div className="greeting__buttons">
+              <button ref={qrButtonRef} type="button" className="qr-trigger" onClick={onOpenQr}>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                  <path
+                    d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 2h2v4h-2v-4zm4-2h2v2h-2v-2zm0 4h2v2h-2v-2zm-4-4h2v2h-2v-2z"
+                    fill="currentColor"
+                  />
+                </svg>
+                {COPY.qrShow}
+              </button>
+              <button type="button" className="replay" onClick={onReplay}>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                  <path
+                    d="M12 5a7 7 0 1 1-6.65 4.8M12 5l-2.6-2.4M12 5 9.4 7.4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {COPY.replay}
+              </button>
+            </div>
             {reducedMotion ? <p className="greeting__reduced">{COPY.reducedNote}</p> : null}
           </div>
         ) : null}

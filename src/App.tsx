@@ -3,15 +3,17 @@ import { getAudioEngine } from './lib/audioEngine';
 import { probeVoiceClip, VOICE_CLIP_NAME } from './lib/audioProbe';
 import { getLayout } from './lib/camera';
 import { VOICE_URL } from './lib/musicConfig';
+import { MARKS } from './lib/story';
 import type { ShowPhase, VoiceAssetState } from './lib/showTypes';
 import { useDeviceTier } from './hooks/useDeviceTier';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { Controls } from './components/Controls';
 import { FallbackGreeting } from './components/FallbackGreeting';
+import { GcashQrPopup } from './components/GcashQrPopup';
 import { GreetingOverlay } from './components/GreetingOverlay';
 import { Letterbox } from './components/Letterbox';
 import { LoadingScreen } from './components/LoadingScreen';
-import { SiteFooter } from './components/SiteFooter';
+import { MemeVideoClips } from './components/MemeVideoClips';
 import { Stage } from './components/Stage';
 import { StageErrorBoundary } from './components/StageErrorBoundary';
 import { TapScreen } from './components/TapScreen';
@@ -26,7 +28,7 @@ function readLayout() {
 function statusLine(phase: ShowPhase, state: AppState): string {
   if (state === 'fallback') return 'Static Christmas greeting.';
   if (phase === 'namamasko') return 'Namamasko po!';
-  if (phase === 'final') return 'Finale. Replay is available.';
+  if (phase === 'final') return 'Namamasko po! QR code is open. Replay is available.';
   return '';
 }
 
@@ -42,14 +44,20 @@ export default function App() {
   const [state, setState] = useState<AppState>(() => (webglAvailable ? 'loading' : 'fallback'));
   const [phase, setPhase] = useState<ShowPhase>('loading');
   const [runId, setRunId] = useState(0);
+  const [skipSeq, setSkipSeq] = useState(0);
   const [muted, setMuted] = useState(false);
   const [voice, setVoice] = useState<VoiceAssetState>({ status: 'checking' });
   const [firstFrame, setFirstFrame] = useState(false);
   const [fontsReady, setFontsReady] = useState(false);
   const [minElapsed, setMinElapsed] = useState(false);
   const [complete, setComplete] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrAnimateGift, setQrAnimateGift] = useState(false);
   const voiceRun = useRef<number | null>(null);
+  const musicDropRun = useRef<number | null>(null);
+  const qrAutoRun = useRef<number | null>(null);
   const showRef = useRef<HTMLDivElement>(null);
+  const qrTriggerRef = useRef<HTMLButtonElement>(null);
 
   // Viewport + orientation tracking.
   useEffect(() => {
@@ -116,12 +124,15 @@ export default function App() {
 
   const handleStart = useCallback(() => {
     if (state !== 'tap') return;
-    // Synchronously inside the gesture: unlock the AudioContext and start looping music.
+    // Unlock audio silently inside the user gesture; music starts when the star opens!
     const engine = getAudioEngine();
     engine.setVoice(null);
-    engine.startMusic();
+    engine.primeMusic();
     voiceRun.current = null;
+    musicDropRun.current = null;
+    qrAutoRun.current = null;
     setComplete(false);
+    setQrOpen(false);
     setRunId((id) => id + 1);
     setPhase('intro');
     setState('playing');
@@ -132,20 +143,61 @@ export default function App() {
     if (state !== 'playing' || phase !== 'final') return;
     const engine = getAudioEngine();
     engine.stopVoice();
-    engine.restoreMusic();
+    engine.stopMusic();
+    engine.primeMusic();
     voiceRun.current = null;
+    musicDropRun.current = null;
+    qrAutoRun.current = null;
     setComplete(false);
+    setQrOpen(false);
     setRunId((id) => id + 1);
     setPhase('intro');
     showRef.current?.focus({ preventScroll: true });
   }, [state, phase]);
+
+  const handleOpenQr = useCallback(() => {
+    setQrAnimateGift(false);
+    setQrOpen(true);
+  }, []);
+  const handleCloseQr = useCallback(() => {
+    setQrOpen(false);
+    requestAnimationFrame(() => qrTriggerRef.current?.focus({ preventScroll: true }));
+  }, []);
+
+  const handleSkip = useCallback(() => {
+    if (state !== 'playing' || phase === 'final') return;
+    if (musicDropRun.current !== runId) {
+      musicDropRun.current = runId;
+      getAudioEngine().startMusic();
+    }
+    setSkipSeq((s) => s + 1);
+  }, [state, phase, runId]);
 
   const toggleMute = useCallback(() => {
     const next = getAudioEngine().toggleMute();
     setMuted(next);
   }, []);
 
-  const handlePhase = useCallback((next: ShowPhase) => setPhase(next), []);
+  const handlePhase = useCallback((next: ShowPhase) => {
+    setPhase(next);
+  }, []);
+
+  // Start Pasko Na Naman right when the star opens (and cats pop up!), once per run.
+  useEffect(() => {
+    if (state !== 'playing' || musicDropRun.current === runId) return;
+    if (phase === 'star' || (reducedMotion && phase === 'greeting')) {
+      musicDropRun.current = runId;
+      getAudioEngine().startMusic();
+    }
+  }, [state, phase, runId, reducedMotion]);
+
+  // Auto-open the finale gift box -> GCash QR reveal once per show run.
+  useEffect(() => {
+    if (state !== 'playing' || phase !== 'final' || qrAutoRun.current === runId) return;
+    qrAutoRun.current = runId;
+    setQrAnimateGift(!reducedMotion);
+    setQrOpen(true);
+  }, [state, phase, runId, reducedMotion]);
   const handleComplete = useCallback(() => setComplete(true), []);
   const handleReady = useCallback(() => setFirstFrame(true), []);
   const handleFailure = useCallback(() => setState('fallback'), []);
@@ -194,6 +246,7 @@ export default function App() {
               layout={layout}
               layoutKey={layoutKey}
               runId={runId}
+              skipSeq={skipSeq}
               playing={state === 'playing'}
               onPhase={handlePhase}
               onComplete={handleComplete}
@@ -214,18 +267,41 @@ export default function App() {
       {state === 'playing' ? (
         <>
           <Letterbox phase={phase} />
+          <MemeVideoClips phase={phase} hidden={qrOpen && phase === 'final'} reducedMotion={reducedMotion} />
           <div className="show-focus" ref={showRef} tabIndex={-1} aria-label="Christmas show" />
           <GreetingOverlay
             phase={phase}
             reducedMotion={reducedMotion}
             replayVisible={phase === 'final'}
             onReplay={handleReplay}
+            onOpenQr={handleOpenQr}
+            qrButtonRef={qrTriggerRef}
+          />
+          <GcashQrPopup
+            open={qrOpen && phase === 'final'}
+            animateGift={qrAnimateGift}
+            onClose={handleCloseQr}
           />
         </>
       ) : null}
 
-      {state === 'tap' || state === 'playing' ? <Controls muted={muted} onToggle={toggleMute} /> : null}
-      {state !== 'loading' && state !== 'fallback' ? <SiteFooter /> : null}
+      {state === 'tap' || state === 'playing' ? (
+        <Controls
+          muted={muted}
+          onToggle={toggleMute}
+          showSkip={state === 'playing' && phase !== 'final'}
+          onSkip={handleSkip}
+        />
+      ) : null}
+
+      {state === 'playing' && phase !== 'final' && !reducedMotion ? (
+        <div
+          key={runId}
+          className="show-progress"
+          aria-hidden="true"
+          style={{ ['--show-dur' as string]: `${MARKS.final}s` }}
+        />
+      ) : null}
 
       <p className="sr-only" role="status" aria-live="polite">
         {statusLine(phase, state)}

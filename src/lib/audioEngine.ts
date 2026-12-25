@@ -93,14 +93,76 @@ export class AudioEngine {
     return Boolean(this.voice && this.voiceUrl);
   }
 
-  /** Call synchronously from the tap gesture so media and AudioContext are unlocked. */
+  /**
+   * Call synchronously inside the user tap gesture so mobile browsers unlock AudioContext
+   * and HTMLAudioElement while staying completely silent until the star opens.
+   */
+  primeMusic(): void {
+    this.ensureGraph();
+    void this.resumeContext();
+    this.setImmediate('music', 0);
+    if (!this.usesWebAudio) this.music.volume = 0;
+
+    // Unlock Web Audio with a silent 1-sample buffer (iOS Safari requirement).
+    if (this.ctx) {
+      try {
+        const silent = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(this.ctx.destination);
+        src.start(0);
+      } catch {
+        // Ignore if context cannot buffer yet
+      }
+    }
+
+    // Unlock the media element silently so deferred playback at star-open is never blocked.
+    if (!this.musicStarted && this.music.paused) {
+      const attempt = this.music.play();
+      if (attempt) {
+        attempt
+          .then(() => {
+            if (!this.musicStarted) {
+              this.music.pause();
+              try {
+                this.music.currentTime = 0;
+              } catch {
+                // Ignore pre-metadata seek
+              }
+            }
+          })
+          .catch(() => {
+            // Will retry when startMusic() runs at star-open
+          });
+      }
+    }
+  }
+
+  /** Start (or restart from 0:00) the background music right on cue (e.g. star open). */
   startMusic(): void {
-    if (this.musicStarted) return;
     this.musicStarted = true;
     this.ensureGraph();
     void this.resumeContext();
+    try {
+      this.music.currentTime = 0;
+    } catch {
+      // Ignore pre-metadata seek
+    }
+    this.setImmediate('music', 0);
     this.startMusicElement();
     this.fade('music', this.musicLevel, MUSIC_FADE_IN_SECONDS);
+  }
+
+  /** Stop and rewind music silently (used on replay before the star opens again). */
+  stopMusic(): void {
+    this.musicStarted = false;
+    this.music.pause();
+    try {
+      this.music.currentTime = 0;
+    } catch {
+      // Ignore pre-metadata seek
+    }
+    this.setImmediate('music', 0);
   }
 
   setMuted(muted: boolean): void {
@@ -122,6 +184,21 @@ export class AudioEngine {
   restoreMusic(): void {
     if (!this.musicStarted) return;
     this.fade('music', this.musicLevel, 1.1);
+    if (!this.hidden && this.music.paused) this.startMusicElement();
+  }
+
+  /** Rewind and restart the background track from 0:00 on show replay. */
+  restartMusic(): void {
+    if (!this.musicStarted) {
+      this.startMusic();
+      return;
+    }
+    try {
+      this.music.currentTime = 0;
+    } catch {
+      // Ignore if metadata not yet loaded
+    }
+    this.fade('music', this.musicLevel, MUSIC_FADE_IN_SECONDS);
     if (!this.hidden && this.music.paused) this.startMusicElement();
   }
 

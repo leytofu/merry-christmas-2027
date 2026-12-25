@@ -5,13 +5,12 @@ import { TIER_CONFIG } from '../lib/tier';
 import type { LayoutInfo, ShowPhase } from '../lib/showTypes';
 import { Backdrop } from '../three/Backdrop';
 import { ChristmasTree } from '../three/ChristmasTree';
-import { DwarfCast } from '../three/DwarfCast';
 import { GiftPile } from '../three/GiftPile';
 import { GoldDust } from '../three/GoldDust';
-import { Ladder } from '../three/Ladder';
 import { Lights } from '../three/Lights';
 import { PostFX } from '../three/PostFX';
 import { RuntimeContext, type ShowRuntime } from '../three/runtime';
+import { SantaCatCast } from '../three/SantaCatCast';
 import { ShowDirector } from '../three/ShowDirector';
 import { Snowfall } from '../three/Snowfall';
 import { WorkshopProps } from '../three/WorkshopProps';
@@ -21,6 +20,7 @@ interface StageProps {
   layout: LayoutInfo;
   layoutKey: string;
   runId: number;
+  skipSeq: number;
   playing: boolean;
   onPhase: (phase: ShowPhase) => void;
   onComplete: () => void;
@@ -33,6 +33,7 @@ function Scene({
   layout,
   layoutKey,
   runId,
+  skipSeq,
   playing,
   onPhase,
   onComplete,
@@ -56,8 +57,7 @@ function Scene({
         <Lights />
         <Backdrop />
         <ChristmasTree />
-        <Ladder />
-        <DwarfCast />
+        <SantaCatCast />
         <GiftPile />
         <WorkshopProps />
         <Snowfall count={config.snow} />
@@ -67,6 +67,7 @@ function Scene({
           layout={layout}
           layoutKey={layoutKey}
           runId={runId}
+          skipSeq={skipSeq}
           playing={playing}
           onPhase={onPhase}
           onComplete={onComplete}

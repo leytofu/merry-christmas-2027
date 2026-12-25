@@ -3,23 +3,27 @@ import { useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import type { PerspectiveCamera } from 'three';
 import { buildCameraKeyframes, spiralCamera, type CameraKey } from '../lib/camera';
-import { DWARFS, DWARF_BY_ID, MARKS, type DwarfId, type DwarfSpec } from '../lib/story';
+import { CATS, MARKS, type CatDanceStyle, type CatId } from '../lib/story';
 import type { LayoutInfo } from '../lib/showTypes';
-import { useRuntime, type DwarfRefs } from './runtime';
+import { useRuntime } from './runtime';
 
 interface DirectorProps {
   layout: LayoutInfo;
   layoutKey: string;
   runId: number;
+  skipSeq: number;
   playing: boolean;
   onPhase: (phase: 'intro' | 'workshop' | 'reveal' | 'star' | 'greeting' | 'namamasko' | 'meaning' | 'final') => void;
   onComplete: () => void;
   onReady: () => void;
 }
 
-const FINALE_SPOTS: Partial<Record<DwarfId, { x: number; y: number; z: number; rotY: number }>> = {
-  crewLadder: { x: 2.28, y: 0, z: 1.0, rotY: -0.38 },
-};
+/** Symmetrical pop-in waves: center cat first, then inner sides, then outer sides. */
+const POP_WAVES: readonly (readonly CatId[])[] = [
+  ['gingerCenter'],
+  ['calicoFold', 'siameseSanta'],
+  ['paperSanta', 'cardboardElf'],
+];
 
 function camFromKey(key: CameraKey) {
   return {
@@ -33,60 +37,33 @@ function camFromKey(key: CameraKey) {
   };
 }
 
-function waveWiggle(tl: gsap.core.Timeline, arm: DwarfRefs['armR'], at: number, cycles: number) {
-  tl.to(
-    arm.rotation,
-    { z: 2.66, duration: 0.21, ease: 'sine.inOut', yoyo: true, repeat: Math.max(1, cycles * 2 - 1) },
-    at,
-  );
-}
-
-function finaleWave(tl: gsap.core.Timeline, arm: DwarfRefs['armR'], at: number, duration: number) {
-  tl.to(arm.rotation, { x: 0.12, z: 2.42, duration: 0.48, ease: 'back.out(1.7)' }, at);
-  const cycles = Math.max(1, Math.floor((duration - 0.55) / 0.43));
-  tl.to(arm.rotation, { z: 2.7, duration: 0.21, ease: 'sine.inOut', yoyo: true, repeat: cycles * 2 - 1 }, at + 0.5);
-}
-
-/** Reset every animated property to a deterministic idle pose (loading / tap screen). */
+/**
+ * Deterministic idle state (loading / tap screen):
+ * Pure dramatic Christmas tree first — all 5 cats stay hidden until the star opens!
+ */
 function applyIdle(runtime: ReturnType<typeof useRuntime>, layout: LayoutInfo) {
   const keys = buildCameraKeyframes(layout);
   const intro = camFromKey(keys[0]);
-  runtime.workshop = 0;
-  runtime.lantern = 0;
-  runtime.lightsFix = 0;
-  runtime.tree = 0;
+  runtime.workshop = 0.2;
+  runtime.lantern = 0.25;
+  runtime.lightsFix = 0.1;
+  runtime.tree = 0.08;
+  runtime.spiralProgress = 0;
   runtime.star = 0;
   runtime.burst = 0;
   runtime.finale = 0;
+  runtime.danceStyle = 'idle';
+  runtime.danceEnergy = 0;
   runtime.useSpiral = false;
   Object.assign(runtime.camera, intro);
-  for (const spec of DWARFS) {
-    const refs = runtime.dwarfs[spec.id];
+
+  for (const spec of CATS) {
+    const refs = runtime.cats[spec.id];
     if (!refs) continue;
-    const spot = spec.entry ?? spec.home;
-    refs.root.position.set(spot.x, spot.y ?? 0, spot.z);
-    refs.root.rotation.set(0, spot.rotY, 0);
-    refs.bob.rotation.set(0, 0, 0);
-    refs.head.rotation.set(0, 0, 0);
-    if (spec.entry) {
-      refs.armL.rotation.set(-0.95, 0, -0.24);
-      refs.armR.rotation.set(-0.95, 0, 0.24);
-    } else if (spec.id === 'crewLights') {
-      refs.armL.rotation.set(-0.8, 0, -0.3);
-      refs.armR.rotation.set(-0.7, 0, 0.3);
-    } else if (spec.id === 'crewSteady') {
-      refs.armL.rotation.set(-1.05, 0, 0.12);
-      refs.armR.rotation.set(-1.05, 0, -0.12);
-    } else {
-      refs.armL.rotation.set(0, 0, -0.24);
-      refs.armR.rotation.set(0, 0, 0.24);
-    }
-    if (refs.carried) refs.carried.visible = true;
-    const placed = runtime.placedGifts[spec.id];
-    if (placed) {
-      placed.visible = false;
-      placed.scale.setScalar(0.001);
-    }
+    refs.root.visible = false;
+    refs.root.position.set(spec.home.x, -0.55, spec.home.z);
+    refs.root.rotation.set(0, spec.home.rotY, 0);
+    refs.root.scale.setScalar(0.001);
   }
 }
 
@@ -98,34 +75,26 @@ function applyStaticFinale(runtime: ReturnType<typeof useRuntime>, layout: Layou
   runtime.lantern = 1;
   runtime.lightsFix = 1;
   runtime.tree = 1;
+  runtime.spiralProgress = 1;
   runtime.star = 1;
   runtime.burst = 0.45;
   runtime.finale = 1;
+  runtime.danceStyle = 'cheer';
+  runtime.danceEnergy = 1;
   runtime.useSpiral = false;
   Object.assign(runtime.camera, camFromKey(finalKey));
 
-  for (const spec of DWARFS) {
-    const refs = runtime.dwarfs[spec.id];
+  for (const spec of CATS) {
+    const refs = runtime.cats[spec.id];
     if (!refs) continue;
-    const spot = FINALE_SPOTS[spec.id] ?? spec.home;
-    refs.root.position.set(spot.x, spot.y ?? 0, spot.z);
-    refs.root.rotation.set(0, spot.rotY, 0);
-    refs.bob.rotation.set(0, 0, 0);
-    refs.bob.position.set(0, 0, 0);
-    refs.head.rotation.set(0, 0, 0);
-    refs.hat.rotation.set(0, 0, 0);
-    refs.armR.rotation.set(0.12, 0, 2.4);
-    refs.armL.rotation.set(-0.06, 0, -0.24);
-    if (refs.carried) refs.carried.visible = false;
-    const placed = runtime.placedGifts[spec.id];
-    if (placed) {
-      placed.visible = true;
-      placed.scale.setScalar(1);
-    }
+    refs.root.visible = true;
+    refs.root.position.set(spec.home.x, spec.home.y ?? 0, spec.home.z);
+    refs.root.rotation.set(0, spec.home.rotY, 0);
+    refs.root.scale.setScalar(spec.scale);
   }
 }
 
-export function ShowDirector({ layout, layoutKey, runId, playing, onPhase, onComplete, onReady }: DirectorProps) {
+export function ShowDirector({ layout, layoutKey, runId, skipSeq, playing, onPhase, onComplete, onReady }: DirectorProps) {
   const runtime = useRuntime();
   const invalidate = useThree((state) => state.invalidate);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
@@ -133,11 +102,26 @@ export function ShowDirector({ layout, layoutKey, runId, playing, onPhase, onCom
   const readyFired = useRef(false);
   const lastTimeRef = useRef(0);
   const lastRunIdRef = useRef<number | null>(null);
+  const lastSkipRef = useRef(skipSeq);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const reducedMotion = runtime.reducedMotion;
 
-  // Keep one timeline per run; rebuild only when the run, layout or motion mode changes.
+  // Jump cleanly to the finale (all 5 cats dancing, tree lit, star open, GCash QR ready) when user taps Skip.
+  useEffect(() => {
+    if (skipSeq === lastSkipRef.current) return;
+    lastSkipRef.current = skipSeq;
+    const tl = tlRef.current;
+    if (!tl || !playing) return;
+    if (reducedMotion) {
+      tl.seek(2.2, false);
+    } else {
+      tl.seek(MARKS.final + 0.05, false);
+    }
+    invalidate();
+  }, [skipSeq, playing, reducedMotion, invalidate]);
+
+  // One GSAP timeline per run; rebuild only when run, layout, or motion preference changes.
   useEffect(() => {
     const isNewRun = lastRunIdRef.current !== runId;
     const resumeAt = isNewRun ? 0 : lastTimeRef.current;
@@ -155,6 +139,10 @@ export function ShowDirector({ layout, layoutKey, runId, playing, onPhase, onCom
       onPhase(phase);
       invalidate();
     };
+    const setDance = (style: CatDanceStyle) => {
+      runtime.danceStyle = style;
+      invalidate();
+    };
     const finish = () => {
       completeRef.current = true;
       onComplete();
@@ -167,10 +155,9 @@ export function ShowDirector({ layout, layoutKey, runId, playing, onPhase, onCom
       applyStaticFinale(runtime, layoutRef.current);
       tl = gsap.timeline({ paused: true });
       tl.call(() => emitPhase('greeting'), [], 0.02);
-      tl.call(() => emitPhase('namamasko'), [], 0.8);
-      tl.call(() => emitPhase('meaning'), [], 1.9);
-      tl.call(() => emitPhase('final'), [], 3.1);
-      tl.call(finish, [], 3.5);
+      tl.call(() => emitPhase('namamasko'), [], 0.9);
+      tl.call(() => emitPhase('final'), [], 2.1);
+      tl.call(finish, [], 2.5);
       tlRef.current = tl;
       invalidate();
       if (!document.hidden) tl.play(0);
@@ -185,7 +172,6 @@ export function ShowDirector({ layout, layoutKey, runId, playing, onPhase, onCom
     const key = (id: CameraKey['id']) => keys.find((k) => k.id === id)!;
     const cam = runtime.camera;
     const intro = key('intro');
-    const workshopKey = key('workshop');
     const spiralStart = key('spiralStart');
     const spiralEnd = key('spiralEnd');
     const starKey = key('star');
@@ -193,171 +179,111 @@ export function ShowDirector({ layout, layoutKey, runId, playing, onPhase, onCom
 
     tl = gsap.timeline({ paused: true, defaults: { overwrite: false } });
 
+    // ---------- 0.0s–2.2s Quiet Christmas Tree Intro (NO cats yet, NO music yet!) ----------
     tl.call(() => emitPhase('intro'), [], 0);
+    tl.call(() => setDance('idle'), [], 0);
     tl.set(cam, camFromKey(intro), 0);
-    tl.set(runtime, { workshop: 0.05, lantern: 0.04, lightsFix: 0, tree: 0, star: 0, burst: 0, finale: 0, useSpiral: false }, 0);
+    tl.set(
+      runtime,
+      {
+        workshop: 0.2,
+        lantern: 0.25,
+        lightsFix: 0.1,
+        tree: 0.08,
+        spiralProgress: 0,
+        star: 0,
+        burst: 0,
+        finale: 0,
+        danceEnergy: 0,
+        useSpiral: false,
+      },
+      0,
+    );
 
-    // ---------- Intro: slow push toward the dark silhouette ----------
-    tl.to(cam, { pz: intro.position[2] * 0.93, py: intro.position[1] + 0.18, duration: MARKS.workshop, ease: 'sine.inOut' }, 0);
-
-    // ---------- Workshop: lantern rises, dwarfs get to work ----------
-    tl.call(() => emitPhase('workshop'), [], MARKS.workshop);
-    tl.to(cam, { ...camFromKey(workshopKey), duration: 2.8, ease: 'power2.inOut' }, MARKS.workshop);
-    tl.to(runtime, { workshop: 1, duration: 1.6, ease: 'power2.out' }, MARKS.workshop);
-    tl.to(runtime, { lantern: 1, duration: 1.3, ease: 'power2.out' }, MARKS.workshop + 0.15);
-    tl.to(runtime, { lightsFix: 1, duration: 5.2, ease: 'none' }, MARKS.workshop + 0.5);
-
-    // initial poses for every dwarf at t=0 (deterministic on replay)
-    for (const spec of DWARFS) {
-      const refs = runtime.dwarfs[spec.id];
+    // Keep all 5 cats tucked out of sight until the star opens!
+    for (const spec of CATS) {
+      const refs = runtime.cats[spec.id];
       if (!refs) continue;
-      tl.set(refs.bob.rotation, { x: 0 }, 0);
-      if (spec.entry) {
-        const entry = spec.entry;
-        tl.set(refs.root.position, { x: entry.x, y: entry.y ?? 0, z: entry.z }, 0);
-        tl.set(refs.root.rotation, { y: entry.rotY, z: 0 }, 0);
-        tl.set(refs.armL.rotation, { x: -0.95, z: -0.24 }, 0);
-        tl.set(refs.armR.rotation, { x: -0.95, z: 0.24 }, 0);
-        if (refs.carried) tl.set(refs.carried, { visible: true }, 0);
-        const placed = runtime.placedGifts[spec.id];
-        if (placed) {
-          tl.set(placed, { visible: false }, 0);
-          tl.set(placed.scale, { x: 0.001, y: 0.001, z: 0.001 }, 0);
-        }
-      } else {
-        const home = spec.home;
-        tl.set(refs.root.position, { x: home.x, y: home.y ?? 0, z: home.z }, 0);
-        tl.set(refs.root.rotation, { y: home.rotY, z: 0 }, 0);
-      }
+      tl.set(refs.root, { visible: false }, 0);
+      tl.set(refs.root.position, { x: spec.home.x, y: -0.55, z: spec.home.z }, 0);
+      tl.set(refs.root.rotation, { y: spec.home.rotY }, 0);
+      tl.set(refs.root.scale, { x: 0.001, y: 0.001, z: 0.001 }, 0);
     }
 
-    // Gift bearers walk in, place their present, and wave.
-    const giftTimes: Record<string, number> = { gift1: 5.7, gift2: 6.4, gift3: 6.9 };
-    (['gift1', 'gift2', 'gift3'] as DwarfId[]).forEach((id) => {
-      const spec: DwarfSpec = DWARF_BY_ID[id];
-      const refs = runtime.dwarfs[id];
-      if (!refs || !spec.entry || !spec.gift) return;
-      const start = giftTimes[id];
-      const home = spec.home;
-      const entry = spec.entry;
-      const placed = runtime.placedGifts[id];
+    tl.to(runtime, { workshop: 1, lantern: 1, duration: 1.6, ease: 'power2.out' }, 0.15);
+    tl.to(runtime, { lightsFix: 1, duration: 1.8, ease: 'sine.inOut' }, 0.3);
+    tl.call(() => emitPhase('workshop'), [], MARKS.workshop);
+    tl.to(cam, { ...camFromKey(spiralStart), duration: MARKS.reveal, ease: 'power2.inOut' }, 0);
 
-      tl.fromTo(
-        refs.root.position,
-        { x: entry.x, y: 0, z: entry.z },
-        { x: home.x, y: 0, z: home.z, duration: 2.5, ease: 'power1.inOut' },
-        start,
-      );
-      tl.fromTo(refs.root.rotation, { y: entry.rotY }, { y: home.rotY, duration: 2.3, ease: 'sine.inOut' }, start);
-      tl.fromTo(refs.root.rotation, { z: 0 }, { z: 0.055, duration: 0.25, ease: 'sine.inOut', yoyo: true, repeat: 9 }, start);
-      tl.set(refs.root.rotation, { z: 0 }, start + 2.5);
-
-      const bendAt = start + 2.55;
-      tl.to(refs.bob.rotation, { x: 0.4, duration: 0.45, ease: 'power2.inOut' }, bendAt);
-      tl.to(refs.armL.rotation, { x: -1.28, z: -0.1, duration: 0.45, ease: 'power2.inOut' }, bendAt);
-      tl.to(refs.armR.rotation, { x: -1.28, z: 0.1, duration: 0.45, ease: 'power2.inOut' }, bendAt);
-
-      const placeAt = bendAt + 0.5;
-      if (refs.carried) tl.set(refs.carried, { visible: false }, placeAt);
-      if (placed) {
-        tl.set(placed, { visible: true }, placeAt);
-        tl.fromTo(
-          placed.scale,
-          { x: 0.01, y: 0.01, z: 0.01 },
-          { x: 1, y: 1, z: 1, duration: 0.42, ease: 'back.out(2.2)' },
-          placeAt,
-        );
-      }
-      tl.to(refs.bob.rotation, { x: 0, duration: 0.5, ease: 'power2.inOut' }, placeAt + 0.08);
-      tl.to(refs.armL.rotation, { x: -0.1, z: -0.24, duration: 0.5, ease: 'power2.inOut' }, placeAt + 0.08);
-      tl.to(refs.armR.rotation, { x: 0.12, z: 2.36, duration: 0.45, ease: 'back.out(1.7)' }, placeAt + 0.55);
-      waveWiggle(tl, refs.armR, placeAt + 0.95, 3);
-      tl.to(refs.armR.rotation, { x: 0.1, z: 1.05, duration: 0.5, ease: 'power2.inOut' }, placeAt + 2.35);
-    });
-
-    // Ladder dwarf reaches up to hang and adjust an ornament.
-    const ladder = runtime.dwarfs.crewLadder;
-    if (ladder) {
-      tl.to(ladder.armR.rotation, { x: -2.15, z: 0.12, duration: 0.6, ease: 'power2.out' }, 6.1);
-      tl.to(ladder.bob.rotation, { x: -0.08, duration: 0.6, ease: 'power2.out' }, 6.1);
-      tl.to(ladder.armL.rotation, { x: -1.75, z: 0.16, duration: 0.6, ease: 'power2.out' }, 7.3);
-      tl.to(ladder.armR.rotation, { x: -2.35, z: 0.02, duration: 0.35, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 8.2);
-      tl.to(ladder.bob.rotation, { x: 0.05, duration: 0.45, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 8.3);
-      tl.to(ladder.armR.rotation, { x: -1.1, z: 0.24, duration: 0.6, ease: 'power2.inOut' }, 11.6);
-      tl.to(ladder.armL.rotation, { x: -1.0, z: 0.14, duration: 0.6, ease: 'power2.inOut' }, 11.6);
-    }
-    // Lights dwarf yanks and untangles the coil while lights stutter awake.
-    const lights = runtime.dwarfs.crewLights;
-    if (lights) {
-      tl.set(lights.bob.rotation, { x: 0.24 }, 5.5);
-      tl.to(lights.bob.rotation, { x: 0.36, duration: 0.5, yoyo: true, repeat: 9, ease: 'sine.inOut' }, 6.0);
-      tl.to(lights.armL.rotation, { x: -1.35, z: 0.02, duration: 0.32, yoyo: true, repeat: 11, ease: 'sine.inOut' }, 6.1);
-      tl.to(lights.armR.rotation, { x: -1.2, z: -0.04, duration: 0.38, yoyo: true, repeat: 9, ease: 'sine.inOut' }, 6.35);
-      tl.to(lights.bob.rotation, { x: 0.08, duration: 0.6, ease: 'power2.inOut' }, 12.0);
-      tl.to(lights.armL.rotation, { x: -0.1, z: -0.24, duration: 0.6, ease: 'power2.inOut' }, 12.0);
-      tl.to(lights.armR.rotation, { x: -0.1, z: 0.24, duration: 0.6, ease: 'power2.inOut' }, 12.0);
-    }
-    // Steady dwarf holds the ladder, glances up and nods.
-    const steady = runtime.dwarfs.crewSteady;
-    if (steady) {
-      tl.to(steady.bob.rotation, { x: 0.1, duration: 0.5, yoyo: true, repeat: 7, ease: 'sine.inOut' }, 6.6);
-      tl.to(steady.bob.rotation, { x: -0.1, duration: 0.7, ease: 'sine.inOut' }, 11.2);
-      tl.to(steady.bob.rotation, { x: 0.02, duration: 0.6, ease: 'sine.inOut' }, 12.4);
-    }
-
-    // ---------- Tree reveal: camera spirals up, tree lights in height order ----------
+    // ---------- 2.2s–8.2s Tree Spiral Reveal: lights cascade up to the crown ----------
     tl.set(cam, camFromKey(spiralStart), MARKS.reveal);
-    tl.set(runtime, { useSpiral: true }, MARKS.reveal);
+    tl.set(runtime, { useSpiral: true, spiralProgress: 0 }, MARKS.reveal);
     tl.call(() => emitPhase('reveal'), [], MARKS.reveal);
-    tl.fromTo(runtime, { tree: 0 }, { tree: 1, duration: MARKS.star - MARKS.reveal, ease: 'none' }, MARKS.reveal);
-    if (ladder) {
-      tl.to(ladder.armR.rotation, { x: -2.0, z: 0.1, duration: 0.7, ease: 'power2.inOut' }, 14.6);
-      tl.to(ladder.armR.rotation, { x: -1.1, z: 0.24, duration: 0.8, ease: 'power2.inOut' }, 16.0);
-    }
+    tl.fromTo(
+      runtime,
+      { spiralProgress: 0 },
+      { spiralProgress: 1, duration: MARKS.star - MARKS.reveal, ease: 'none' },
+      MARKS.reveal,
+    );
+    tl.fromTo(runtime, { tree: 0.08 }, { tree: 1, duration: MARKS.star - MARKS.reveal, ease: 'none' }, MARKS.reveal);
 
-    // ---------- Star: petals open, burst, camera eases back ----------
+    // ---------- 8.2s STAR OPENS -> MUSIC STARTS + ALL 5 CATS POP UP! ----------
     tl.set(cam, camFromKey(spiralEnd), MARKS.star);
     tl.set(runtime, { useSpiral: false }, MARKS.star);
     tl.call(() => emitPhase('star'), [], MARKS.star);
-    tl.to(cam, { ...camFromKey(starKey), duration: 2.9, ease: 'power2.inOut' }, MARKS.star);
-    tl.fromTo(runtime, { star: 0 }, { star: 1, duration: 2.5, ease: 'power2.out' }, MARKS.star);
-    tl.fromTo(runtime, { burst: 0 }, { burst: 1, duration: 3.6, ease: 'power1.out' }, MARKS.star + 0.35);
+    tl.fromTo(runtime, { star: 0 }, { star: 1, duration: 1.75, ease: 'power2.out' }, MARKS.star);
+    tl.fromTo(runtime, { burst: 0 }, { burst: 1, duration: 2.9, ease: 'power1.out' }, MARKS.star + 0.1);
 
-    // ---------- Greeting: pull back to the final framing while words bloom ----------
-    tl.call(() => emitPhase('greeting'), [], MARKS.greeting);
-    tl.to(cam, { ...camFromKey(finalKey), duration: 4.8, ease: 'power2.inOut' }, MARKS.greeting);
-    tl.to(runtime, { finale: 0.35, duration: 4.5, ease: 'sine.out' }, MARKS.greeting);
+    // Quick star hero beat, then sweep cleanly back to full stage framing as the 5 cats pop up!
+    tl.to(cam, { ...camFromKey(starKey), duration: 0.7, ease: 'power2.out' }, MARKS.star);
+    tl.to(cam, { ...camFromKey(finalKey), duration: 1.65, ease: 'power2.inOut' }, MARKS.star + 0.72);
 
-    // ---------- Namamasko / meaning ----------
-    tl.call(() => emitPhase('namamasko'), [], MARKS.namamasko);
-    tl.call(() => emitPhase('meaning'), [], MARKS.meaning);
+    // Smooth symmetrical pop-up: middle cat first, then inner sides, then outer sides!
+    const popAt = MARKS.star + 0.48;
+    tl.call(() => setDance('chipi'), [], popAt);
+    tl.to(runtime, { danceEnergy: 1, duration: 0.9, ease: 'power2.out' }, popAt);
 
-    // ---------- Finale: ladder dwarf climbs down, all six wave ----------
-    tl.call(() => emitPhase('final'), [], MARKS.final);
-    tl.to(runtime, { finale: 1, duration: 1.2, ease: 'sine.out' }, MARKS.final);
-    const waveStart = MARKS.final + 0.15;
-    const waveDuration = MARKS.end - waveStart - 0.1;
-    if (ladder) {
-      const land = FINALE_SPOTS.crewLadder!;
-      tl.to(ladder.root.position, { x: land.x, y: land.y, z: land.z, duration: 1.45, ease: 'power2.inOut' }, MARKS.final);
-      tl.to(ladder.root.rotation, { y: land.rotY, duration: 1.2, ease: 'sine.inOut' }, MARKS.final);
-      tl.to(ladder.bob.rotation, { x: 0, duration: 0.5, ease: 'sine.inOut' }, MARKS.final);
-      tl.to(ladder.armL.rotation, { x: -0.35, z: -0.24, duration: 0.6, ease: 'power2.inOut' }, MARKS.final);
-      tl.to(ladder.armR.rotation, { x: -0.6, z: 0.4, duration: 0.5, yoyo: true, repeat: 1, ease: 'sine.inOut' }, MARKS.final);
-      finaleWave(tl, ladder.armR, MARKS.final + 1.45, waveDuration - 1.45);
-    }
-    if (lights) {
-      tl.to(lights.bob.rotation, { x: 0.02, duration: 0.5, ease: 'sine.inOut' }, MARKS.final);
-      finaleWave(tl, lights.armR, waveStart, waveDuration);
-    }
-    if (steady) {
-      tl.to(steady.armL.rotation, { x: -0.85, z: 0.06, duration: 0.5, ease: 'power2.inOut' }, MARKS.final);
-      finaleWave(tl, steady.armR, waveStart + 0.10, waveDuration - 0.1);
-    }
-    (['gift1', 'gift2', 'gift3'] as DwarfId[]).forEach((id, i) => {
-      const refs = runtime.dwarfs[id];
-      if (refs) finaleWave(tl, refs.armR, waveStart + i * 0.12, waveDuration - i * 0.12);
+    POP_WAVES.forEach((wave, waveIdx) => {
+      const tPop = popAt + waveIdx * 0.36;
+      for (const id of wave) {
+        const spec = CATS.find((c) => c.id === id);
+        const refs = runtime.cats[id];
+        if (!spec || !refs) continue;
+        tl.set(refs.root, { visible: true }, tPop);
+        tl.fromTo(
+          refs.root.position,
+          { y: -0.38 },
+          { y: spec.home.y ?? 0, duration: 0.78, ease: 'power3.out' },
+          tPop,
+        );
+        tl.fromTo(
+          refs.root.scale,
+          { x: 0.001, y: 0.001, z: 0.001 },
+          { x: spec.scale, y: spec.scale, z: spec.scale, duration: 0.78, ease: 'back.out(1.45)' },
+          tPop,
+        );
+      }
     });
+
+    // ---------- Dance Party Progression synced to the 35.15s Pasko Na Naman track ----------
+    // 16.5s (music ~0:08.3): Reference one-paw high wave + sassy hip lean
+    tl.call(() => setDance('happy'), [], 16.5);
+    // 24.5s (music ~0:16.3): Viral OIIA / Maxwell 360° spinning cat breakdown!
+    tl.call(() => setDance('oiia'), [], 24.5);
+
+    // ---------- 29.0s Greeting: "Merry Christmas" + Iconic BOTH PAWS UP Toe-Bean Bounce ----------
+    tl.call(() => emitPhase('greeting'), [], MARKS.greeting);
+    tl.call(() => setDance('groove'), [], MARKS.greeting);
+    tl.to(runtime, { finale: 0.45, duration: 2.6, ease: 'sine.out' }, MARKS.greeting);
+
+    // ---------- 34.2s Namamasko po! (music ~0:26.0 final held note): Double-Paw Cheer ----------
+    tl.call(() => emitPhase('namamasko'), [], MARKS.namamasko);
+    tl.call(() => setDance('cheer'), [], MARKS.namamasko);
+    tl.to(runtime, { finale: 0.85, duration: 1.2, ease: 'sine.out' }, MARKS.namamasko);
+
+    // ---------- 37.6s Final (music ~0:29.4): GCash QR pops up while 5 cats keep cheering! ----------
+    tl.call(() => emitPhase('final'), [], MARKS.final);
+    tl.to(runtime, { finale: 1, duration: 1.0, ease: 'sine.out' }, MARKS.final);
 
     tl.call(finish, [], MARKS.end);
     tlRef.current = tl;
@@ -365,6 +291,7 @@ export function ShowDirector({ layout, layoutKey, runId, playing, onPhase, onCom
     if (resumeAt > 0) tl.seek(Math.min(resumeAt, MARKS.end), false);
     invalidate();
     if (!document.hidden) tl.play();
+
     return () => {
       lastTimeRef.current = tl.time();
       tl.kill();
@@ -372,7 +299,7 @@ export function ShowDirector({ layout, layoutKey, runId, playing, onPhase, onCom
     };
   }, [playing, runId, layoutKey, reducedMotion, runtime, onPhase, onComplete, invalidate]);
 
-  // Pause when the tab is hidden; resume exactly where we left off.
+  // Pause when the tab is hidden; resume cleanly where we left off.
   useEffect(() => {
     const onVisibility = () => {
       const tl = tlRef.current;
@@ -392,12 +319,12 @@ export function ShowDirector({ layout, layoutKey, runId, playing, onPhase, onCom
       readyFired.current = true;
       onReady();
     }
-    if (!runtime.reducedMotion) runtime.elapsed += Math.min(delta, 0.1);
+    if (!runtime.reducedMotion) runtime.elapsed += Math.min(delta, 0.05);
     else runtime.elapsed = 0;
 
     const camera = state.camera as PerspectiveCamera;
     if (runtime.useSpiral) {
-      const spot = spiralCamera(layoutRef.current, runtime.tree);
+      const spot = spiralCamera(layoutRef.current, runtime.spiralProgress);
       camera.position.set(spot.position[0], spot.position[1], spot.position[2]);
       camera.lookAt(spot.target[0], spot.target[1], spot.target[2]);
     } else {
