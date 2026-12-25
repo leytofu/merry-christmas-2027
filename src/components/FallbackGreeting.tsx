@@ -31,7 +31,7 @@ export function FallbackGreeting({ voiceUrl, muted, onMutedChange }: FallbackPro
   return (
     <section className="fallback" aria-labelledby="fallback-title">
       <div className="fallback__inner">
-        <p className="fallback__eyebrow">A Christmas Wish · 2026</p>
+        <p className="fallback__eyebrow">A Christmas Wish</p>
         <h1 id="fallback-title" className="fallback__title">
           {COPY.greeting}
         </h1>
